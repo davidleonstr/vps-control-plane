@@ -1,0 +1,54 @@
+#!/usr/bin/python3 -I
+"""Root helper: the only privileged entry point of the control plane.
+
+Install as root:root 0755. It accepts exactly:
+    vpscp-helper signal <pid> <TERM|KILL> <process-start-time>
+It must stay self-contained and never import application code.
+"""
+import os
+import re
+import signal
+import sys
+
+PROTECTED_NAMES = {"systemd", "sshd", "gunicorn", "postgres"}
+PANEL_UNIT = "vps-control-plane.service"
+SIGNALS = {"TERM": signal.SIGTERM, "KILL": signal.SIGKILL}
+
+def fail(message: str) -> None:
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+def read(path: str) -> str:
+    with open(path, encoding="utf-8", errors="replace") as handle:
+        return handle.read()
+
+def start_time(pid: int) -> float:
+    ticks = int(read(f"/proc/{pid}/stat").rsplit(")", 1)[1].split()[19])
+    boot = next(int(line.split()[1]) for line in read("/proc/stat").splitlines() if line.startswith("btime "))
+    return boot + ticks / os.sysconf("SC_CLK_TCK")
+
+def real_uid(pid: int) -> int:
+    return next(int(line.split()[1]) for line in read(f"/proc/{pid}/status").splitlines() if line.startswith("Uid:"))
+
+def main(argv: list[str]) -> None:
+    if len(argv) != 4 or argv[0] != "signal" or argv[2] not in SIGNALS:
+        fail("usage: vpscp-helper signal <pid> <TERM|KILL> <start-time>")
+    if not re.fullmatch(r"[0-9]{1,7}", argv[1]) or not re.fullmatch(r"[0-9]{1,12}\.[0-9]{2}", argv[3]):
+        fail("invalid arguments")
+    pid = int(argv[1])
+    if pid <= 1:
+        fail("protected process")
+    try:
+        descriptor = os.pidfd_open(pid)  # pins this process, so PID reuse cannot redirect the signal
+        if abs(start_time(pid) - float(argv[3])) > 1.0:
+            fail("stale process")
+        # Shells opened by the web terminal share the service cgroup but run as other users.
+        panel_owned = PANEL_UNIT in read(f"/proc/{pid}/cgroup") and real_uid(pid) == int(os.environ.get("SUDO_UID", "-1"))
+        if read(f"/proc/{pid}/comm").strip() in PROTECTED_NAMES or panel_owned:
+            fail("protected process")
+        signal.pidfd_send_signal(descriptor, SIGNALS[argv[2]])
+    except (OSError, ProcessLookupError) as error:
+        fail(str(error))
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

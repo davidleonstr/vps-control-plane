@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --canvas: 241 245 249; --surface: 255 255 255; --raised: 248 250 252;
+  --line: 203 213 225; --ink: 15 23 42; --muted: 71 85 105; --accent: 3 105 161;
+  color-scheme: light;
+}
+.dark {
+  --canvas: 8 11 17; --surface: 15 20 29; --raised: 23 30 42;
+  --line: 38 49 66; --ink: 226 232 240; --muted: 140 155 176; --accent: 56 189 248;
+  color-scheme: dark;
+}
+body { @apply bg-canvas text-ink font-sans text-[13px] antialiased; }
+:focus-visible { @apply outline outline-2 outline-offset-1 outline-accent; }
+
+@layer components {
+  .input { @apply h-8 w-full rounded border border-line bg-surface px-2.5 text-[13px] text-ink placeholder:text-muted/70; }
+  .th { @apply whitespace-nowrap border-b border-line bg-raised px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wide text-muted; }
+  .td { @apply border-b border-line px-3 py-1.5 align-middle; }
+}
+.Toastify__toast { font-size: 13px; }
+
+/* Touch devices get comfortable targets and never trigger focus zoom. */
+@media (pointer: coarse) {
+  .btn { min-height: 2.5rem; min-width: 2.5rem; }
+  .input { min-height: 2.5rem; font-size: 16px; }
+  input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+}
+
+/* Below the tablet breakpoint data tables become a list of cards. */
+@media (max-width: 767px) {
+  .table-stack, .table-stack tbody { display: block; width: 100%; }
+  .table-stack thead { display: none; }
+  .table-stack tr { display: grid; grid-template-columns: 1fr 1fr; column-gap: 1rem; border-bottom: 1px solid rgb(var(--line)); padding: 0.5rem 0.75rem; }
+  .table-stack td { display: flex; min-width: 0; width: auto; max-width: none; justify-content: space-between; align-items: center; gap: 0.5rem; border: 0; padding: 0.15rem 0; text-align: right; white-space: normal; overflow-wrap: anywhere; }
+  .table-stack td[data-label]::before { content: attr(data-label); flex-shrink: 0; color: rgb(var(--muted)); text-align: left; font-family: "Inter Variable", system-ui, sans-serif; }
+  .table-stack td[data-wide] { grid-column: 1 / -1; }
+  .table-stack td[data-block] { display: block; text-align: left; }
+  .table-stack td[data-actions] { justify-content: flex-end; }
+}
+.cm-editor { height: 100%; font-size: 13px; }
+.cm-editor .cm-scroller { font-family: "JetBrains Mono Variable", ui-monospace, monospace; }

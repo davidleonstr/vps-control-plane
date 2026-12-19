@@ -1,0 +1,23 @@
+[Unit]
+Description=VPS Control Plane API
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+User=vpscp
+Group=vpscp
+WorkingDirectory=/opt/vps-control-plane/backend
+EnvironmentFile=/etc/vps-control-plane/env
+ExecStart=/opt/vps-control-plane/venv/bin/gunicorn --config gunicorn.conf.py wsgi:app
+Restart=on-failure
+RestartSec=3
+# Stopping the panel must not kill programs started from the web terminal.
+KillMode=process
+# NoNewPrivileges must stay off: the app uses sudo to reach its single root helper.
+NoNewPrivileges=false
+ProtectSystem=full
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

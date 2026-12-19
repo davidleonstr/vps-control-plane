@@ -1,0 +1,64 @@
+#!/usr/bin/python3 -I
+"""Root helper that starts a login shell for the web terminal.
+
+Install as root:root 0755. It accepts exactly: vpscp-shell <username>
+The user must be listed in /etc/vps-control-plane/terminal-users, which only
+root can edit, and can never be root or a system account. Root access from the
+terminal therefore still requires that user's sudo password.
+"""
+import os
+import pwd
+import re
+import stat
+import sys
+
+ALLOW_LIST = "/etc/vps-control-plane/terminal-users"
+SERVICE_USER = "vpscp"
+
+def fail(message: str) -> None:
+    print(f"Terminal refused: {message}", file=sys.stderr)
+    sys.exit(2)
+
+def allowed_users() -> set[str]:
+    try:
+        with open(ALLOW_LIST, encoding="utf-8") as handle:
+            info = os.fstat(handle.fileno())
+            if info.st_uid != 0 or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                fail("the allow list must be owned by root and writable only by root")
+            return {line.strip() for line in handle if line.strip() and not line.startswith("#")}
+    except OSError as error:
+        fail(str(error))
+
+def leave_service_sandbox() -> None:
+    """Switch to the host mount namespace so the shell sees the real filesystem."""
+    try:
+        if os.readlink("/proc/self/ns/mnt") == os.readlink("/proc/1/ns/mnt"):
+            return
+        namespace = os.open("/proc/1/ns/mnt", os.O_RDONLY)
+        os.setns(namespace, os.CLONE_NEWNS)
+        os.close(namespace)
+    except OSError as error:
+        # Restricted hosts (some containers) forbid this. The shell is then more limited, not less safe.
+        print(f"Note: running inside the panel's read-only sandbox ({error.strerror}).", file=sys.stderr)
+
+def main(argv: list[str]) -> None:
+    if len(argv) != 1 or not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", argv[0]):
+        fail("usage: vpscp-shell <username>")
+    name = argv[0]
+    if name not in allowed_users():
+        fail(f"{name} is not allowed to use the web terminal")
+    try:
+        account = pwd.getpwnam(name)
+    except KeyError:
+        fail("no such user")
+    if account.pw_uid < 1000 or account.pw_uid == 65534 or name == SERVICE_USER:
+        fail("system accounts cannot be used")
+
+    leave_service_sandbox()
+    os.chdir("/")
+    os.umask(0o022)
+    environment = {"TERM": "xterm-256color", "LANG": "C.UTF-8", "PATH": "/usr/sbin:/usr/bin:/sbin:/bin"}
+    os.execve("/usr/bin/su", ["su", "--login", name], environment)
+
+if __name__ == "__main__":
+    main(sys.argv[1:])

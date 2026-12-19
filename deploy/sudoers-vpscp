@@ -1,0 +1,7 @@
+# Arguments are matched as one anchored expression, so no options can be slipped in.
+vpscp ALL=(root) NOPASSWD: /usr/local/libexec/vpscp-helper ^signal [0-9]+ (TERM|KILL) [0-9.]+$
+vpscp ALL=(root) NOPASSWD: /usr/local/libexec/vpscp-shell ^[a-z_][a-z0-9_-]*$
+vpscp ALL=(root) NOPASSWD: /usr/local/libexec/vpscp-files ^[a-z_]+$
+vpscp ALL=(root) NOPASSWD: /usr/local/libexec/vpscp-apps ^[a-z_]+$
+vpscp ALL=(root) NOPASSWD: /usr/local/libexec/vpscp-web ^[a-z_]+$
+vpscp ALL=(root) NOPASSWD: /usr/local/libexec/vpscp-host ^[a-z_0-9]+$
